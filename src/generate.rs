@@ -55,7 +55,10 @@ fn write_project_files(config: &ProjectConfig) -> Result<(),Box<dyn Error>> {
 
     //Generate Cargo.toml
     let versions = load_versions()?;
-    let cargo_toml_tmpl = env.get_template("cargo_toml_tmpl")?;
+    let cargo_toml_tmpl = match config.template {
+        Template::Embassy => env.get_template("cargo_toml_embassy_tmpl")?,
+        Template::BareMetal => env.get_template("cargo_toml_baremetal_tmpl")?
+    };
     let cargo_toml_new_content = cargo_toml_tmpl.render(context! {
         project_name => &config.project_name,
         chip_feature => &config.target.chip_feature(),
@@ -79,7 +82,7 @@ fn write_project_files(config: &ProjectConfig) -> Result<(),Box<dyn Error>> {
 
     //Generate build.rs
     let build_rs_new_content = env.get_template("build_rs_tmpl")?.render(context! {
-        has_boot2 => config.target == Target::Pico,
+        has_boot2 => config.target == Target::Pico && config.template == Template::Embassy,
         logging   => !config.features.is_empty()
     })?;
     write(dir.join("build.rs"), build_rs_new_content)?;
@@ -87,7 +90,11 @@ fn write_project_files(config: &ProjectConfig) -> Result<(),Box<dyn Error>> {
     match config.target {
         Target::Pico => {
             //Generate memory.x
-            let memory_x_content = include_str!("templates/pico/memory.x.tmpl");
+            let memory_x_content = env.get_template("memory_x_pico_tmpl")?.render(
+                context! {
+                    baremetal => (config.template == Template::BareMetal)
+                }
+            )?;
             write(dir.join("memory.x"), memory_x_content)?;
         },
         Target::Pico2 => {
@@ -133,9 +140,10 @@ fn build_env<'a>() -> Result<minijinja::Environment<'a>,Box<dyn Error>> {
     env.set_undefined_behavior(minijinja::UndefinedBehavior::Strict);
 
     //Add Cargo.toml template
-    let cargo_toml_content = include_str!("templates/Cargo.toml.tmpl");
-    env.add_template("cargo_toml_tmpl", cargo_toml_content)?;
-
+    let cargo_toml_embassy_content = include_str!("templates/Cargo.embassy.toml.tmpl");
+    env.add_template("cargo_toml_embassy_tmpl", cargo_toml_embassy_content)?;
+    let cargo_toml_baremetal_content = include_str!("templates/Cargo.baremetal.toml.tmpl");
+    env.add_template("cargo_toml_baremetal_tmpl", cargo_toml_baremetal_content)?;
 
     //Add config.toml template
     let config_toml_content = include_str!("templates/config.toml.tmpl");
@@ -149,5 +157,8 @@ fn build_env<'a>() -> Result<minijinja::Environment<'a>,Box<dyn Error>> {
     let main_rs_embassy_content = include_str!("templates/main.embassy.rs.tmpl");
     env.add_template("main_rs_embassy",main_rs_embassy_content)?;
     
+    //Add pico memory.x
+    let memory_x_pico_content = include_str!("templates/pico/memory.x.tmpl");
+    env.add_template("memory_x_pico_tmpl", memory_x_pico_content)?;
     Ok(env)
 }
