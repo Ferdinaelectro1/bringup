@@ -37,14 +37,20 @@ fn write_project_files(config: &ProjectConfig) -> Result<(),Box<dyn Error>> {
     let src_path = dir.join("src");
     create_dir_all(&src_path)?;
 
-    let new_content = env.get_template("main_rs_embassy")?.render(context! {
+    let new_content_embassy_main_rs = env.get_template("main_rs_embassy")?.render(context! {
         logging => !config.features.is_empty()
     })?;
 
+    let new_content_baremetal_main_rs = env.get_template("main_rs_baremetal")?.render(context! {
+        chip_feature => &config.target.chip_feature(),
+    })?;
+
     let main_rs_content = match config.template {
-        Template::BareMetal => include_str!("templates/main.baremetal.rs.tmpl").to_string(),
+        Template::BareMetal => {
+            new_content_baremetal_main_rs
+        }
         Template::Embassy => {
-            new_content
+            new_content_embassy_main_rs
         }
     }; 
 
@@ -157,6 +163,10 @@ fn build_env<'a>() -> Result<minijinja::Environment<'a>,Box<dyn Error>> {
     let main_rs_embassy_content = include_str!("templates/main.embassy.rs.tmpl");
     env.add_template("main_rs_embassy",main_rs_embassy_content)?;
     
+    //Add main.rs baremetal template
+    let main_rs_baremetal_content = include_str!("templates/main.baremetal.rs.tmpl");
+    env.add_template("main_rs_baremetal",main_rs_baremetal_content)?;
+
     //Add pico memory.x
     let memory_x_pico_content = include_str!("templates/pico/memory.x.tmpl");
     env.add_template("memory_x_pico_tmpl", memory_x_pico_content)?;

@@ -13,10 +13,14 @@ embedded-hal = "{{ dependencies["embedded-hal-version"] }}"
 
 cortex-m = { version = "{{ dependencies["cortex-m-version"] }}", features = ["inline-asm"] }
 cortex-m-rt = "{{ dependencies["cortex-m-rt-version"] }}"
-rp2040-hal = { version = "{{ dependencies["rp2040-hal-version"] }}" , features = ["rt", "critical-section-impl"] }
 panic-halt = "{{ dependencies["panic-halt-version"] }}"
+{% if chip_feature == "rp2040" -%}
+rp2040-hal = { version = "{{ dependencies["rp2040-hal-version"] }}" , features = ["rt", "critical-section-impl"] }
 rp2040-boot2 = "{{ dependencies["rp2040-boot2-version"] }}"
-
+{% endif -%}
+{% if chip_feature == "rp235xa" -%}
+rp235x-hal = { version = "{{ dependencies["rp235x-hal-version"] }}", features = ["rt", "critical-section-impl"] }
+{% endif -%}
 [profile.release]
 # Enable generation of debug symbols even on release builds
 debug = true
